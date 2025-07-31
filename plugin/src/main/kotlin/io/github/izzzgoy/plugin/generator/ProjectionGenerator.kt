@@ -1,6 +1,6 @@
 package io.github.izzzgoy.plugin.generator
 
-import com.ndmatrix.parameter.Projection
+import com.ndmatrix.core.parameter.Projection
 import io.github.izzzgoy.plugin.models.ConfigSchema
 import io.github.izzzgoy.plugin.models.ProjectionSourceType
 import com.squareup.kotlinpoet.ClassName

@@ -1,6 +1,6 @@
 package io.github.izzzgoy.plugin.generator
 
-import com.ndmatrix.parameter.EventChain
+import com.ndmatrix.core.event.EventChain
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec

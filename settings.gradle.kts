@@ -15,3 +15,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ArcitechPlugin"
+
+include(":plugin")
+include(":models")

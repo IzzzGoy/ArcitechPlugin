@@ -1,7 +1,7 @@
 package io.github.izzzgoy.plugin.generator
 
-import com.ndmatrix.parameter.Message
-import com.ndmatrix.parameter.ParameterHolder
+import com.ndmatrix.core.event.Message
+import com.ndmatrix.core.parameter.ParameterHolder
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -42,7 +42,7 @@ class ParameterGenerator : Generator {
                                                         castType(def.type).copy(nullable = def.nullable)
                                                     ).also {
                                                         if (def.initial != null) {
-                                                            it.defaultValue(def.initial)
+                                                            it.defaultValue(def.initial!!)
                                                         }
                                                     }
                                                         .build()
@@ -76,7 +76,7 @@ class ParameterGenerator : Generator {
                             } else if (definition.type == "string") {
                                 "\"${definition.initial}\""
                             } else {
-                                definition.initial
+                                definition.initial.orEmpty()
                             }
                         )
                         .addModifiers(KModifier.ABSTRACT)

@@ -1,7 +1,7 @@
 package io.github.izzzgoy.plugin.generator
 
-import com.ndmatrix.parameter.AbstractEventHandler
-import com.ndmatrix.parameter.Message
+import com.ndmatrix.core.event.AbstractEventHandler
+import com.ndmatrix.core.event.Message
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -37,13 +37,13 @@ class EventGenerator : Generator {
                             .primaryConstructor(
                                 FunSpec.constructorBuilder()
                                     .addParameters(
-                                        definition.args.map { (paramName, def) ->
+                                        definition.args!!.map { (paramName, def) ->
                                             ParameterSpec.builder(
                                                 paramName,
                                                 castType(def.type).copy(nullable = def.nullable),
                                             ).also {
                                                 if (def.initial != null) {
-                                                    it.defaultValue(def.initial)
+                                                    it.defaultValue(def.initial!!)
                                                 }
                                             }
                                                 .build()
@@ -52,7 +52,7 @@ class EventGenerator : Generator {
                                     .build()
                             )
                             .addProperties(
-                                definition.args.map { (paramName, def) ->
+                                definition.args!!.map { (paramName, def) ->
                                     PropertySpec.builder(paramName, castType(def.type).copy(nullable = def.nullable))
                                         .initializer(paramName)
                                         .build()

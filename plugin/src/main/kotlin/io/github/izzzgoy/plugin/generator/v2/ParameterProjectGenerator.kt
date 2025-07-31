@@ -1,0 +1,182 @@
+package io.github.izzzgoy.plugin.generator.v2
+
+import com.ndmatrix.core.event.Message
+import com.ndmatrix.core.parameter.ParameterHolder
+import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.FileSpec
+import com.squareup.kotlinpoet.FunSpec
+import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.ParameterSpec
+import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.PropertySpec
+import com.squareup.kotlinpoet.TypeSpec
+import com.squareup.kotlinpoet.asClassName
+import io.github.izzzgoy.plugin.models.v2.ProjectDataModel
+import io.github.izzzgoy.plugin.utils.castType
+import org.gradle.api.logging.Logger
+import org.gradle.internal.extensions.stdlib.capitalized
+import javax.inject.Inject
+
+open class ParameterProjectGenerator @Inject constructor(
+    private val logger: Logger
+) : ProjectGenerator {
+    override fun generate(projectDataModel: ProjectDataModel, packageName: String): List<FileSpec> {
+        logger.info("Parameters Generation: Start!")
+        val localPackageName = "$packageName.params"
+        return projectDataModel.parametersWorkspaces.map { paramsModel ->
+            val projections = paramsModel.edges.map { it.second }.toSet()
+            val params = paramsModel.nodes.filter { it.name !in projections }
+            params.map { parameter ->
+                FileSpec.builder(
+                    fileName = generateClassName(parameter) + "Parameter",
+                    packageName = localPackageName
+                )
+                    .addType(
+                        TypeSpec.classBuilder(
+                            name = generateClassName(parameter) + "Parameter",
+                        )
+                            .addKdoc(parameter.description)
+                            .primaryConstructor(
+                                FunSpec.constructorBuilder()
+                                    .addParameter(
+                                        ParameterSpec.builder(
+                                            name = "initialValue",
+                                            ClassName(
+                                                "$localPackageName." + generateClassName(parameter) + "Parameter",
+                                                generateClassName(parameter) + "Value"
+                                            )
+                                        ).build()
+                                    )
+                                    .build()
+                            )
+                            .addModifiers(KModifier.ABSTRACT)
+                            .superclass(
+                                ParameterHolder::class.asClassName()
+                                    .parameterizedBy(
+                                        ClassName(
+                                            localPackageName,
+                                            "${
+                                                generateClassName(parameter)
+                                            }Parameter.${
+                                                generateClassName(parameter)
+                                            }Intents"
+                                        ),
+                                        ClassName(
+                                            "$localPackageName." + generateClassName(parameter) + "Parameter",
+                                            generateClassName(parameter) + "Value"
+                                        )
+                                    )
+                            )
+                            .addSuperclassConstructorParameter("initialValue = initialValue")
+                            .addSuperclassConstructorParameter(
+                                "messageType = ${
+                                    generateClassName(parameter)
+                                }Parameter.${
+                                    generateClassName(parameter)
+                                }Intents::class"
+                            )
+                            .addType(
+                                TypeSpec.interfaceBuilder(
+                                    name = generateClassName(parameter) + "Intents"
+                                )
+                                    .addSuperinterface(Message.Intent::class)
+                                    .addTypes(
+                                        projectDataModel.eventsWorkspaces.flatMap {
+                                            it.nodes.filter { it.parameter == parameter.name }
+                                        }.map {
+                                            if (it.args.isEmpty()) {
+                                                TypeSpec.objectBuilder(
+                                                    name = it
+                                                        .name
+                                                        .replace(" ", "")
+                                                        .capitalized()
+                                                )
+                                            } else {
+                                                TypeSpec.classBuilder(
+                                                    name = it
+                                                        .name
+                                                        .replace(" ", "")
+                                                        .capitalized()
+                                                ).primaryConstructor(
+                                                    FunSpec.constructorBuilder()
+                                                        .addParameters(
+                                                            it.args.map { arg ->
+                                                                ParameterSpec.builder(
+                                                                    name = arg.name,
+                                                                    type = castType(
+                                                                        type = arg.type.toString()
+                                                                            .lowercase()
+                                                                    ).copy(nullable = arg.nullable)
+                                                                ).build()
+                                                            }
+                                                        ).build()
+                                                ).addProperties(
+                                                    it.args.map { arg ->
+                                                        PropertySpec
+                                                            .builder(
+                                                                name = arg.name,
+                                                                type = castType(
+                                                                    arg.type.toString().lowercase()
+                                                                ).copy(nullable = arg.nullable)
+                                                            )
+                                                            .initializer(arg.name)
+                                                            .build()
+                                                    }
+                                                )
+                                            }
+                                                .addKdoc(it.description)
+                                                .addSuperinterface(
+                                                    ClassName(
+                                                        packageName = "",
+                                                        generateClassName(parameter) + "Intents"
+                                                    )
+                                                )
+                                                .addModifiers(KModifier.DATA)
+                                                .build()
+                                        }
+                                    )
+                                    .build()
+                            )
+                            .addType(
+                                TypeSpec.classBuilder(
+                                    generateClassName(parameter) + "Value"
+                                )
+                                    .addModifiers(KModifier.DATA)
+                                    .primaryConstructor(
+                                        FunSpec.constructorBuilder()
+                                            .addParameters(
+                                                parameter.args.map { arg ->
+                                                    ParameterSpec.builder(
+                                                        name = arg.name,
+                                                        type = castType(
+                                                            type = arg.type.toString()
+                                                                .lowercase()
+                                                        ).copy(nullable = arg.nullable)
+                                                    ).build()
+                                                }
+                                            ).build()
+                                    ).addProperties(
+                                        parameter.args.map { arg ->
+                                            PropertySpec
+                                                .builder(
+                                                    name = arg.name,
+                                                    type = castType(
+                                                        arg.type.toString().lowercase()
+                                                    ).copy(nullable = arg.nullable)
+                                                )
+                                                .initializer(arg.name)
+                                                .build()
+                                        }
+                                    )
+                                    .build()
+                            )
+                            .build()
+                    )
+                    .build()
+            }
+        }.flatten()
+    }
+
+
+}
+
