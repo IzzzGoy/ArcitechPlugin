@@ -30,6 +30,7 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.internal.extensions.core.debug
 import org.gradle.kotlin.dsl.newInstance
+import org.jetbrains.kotlin.konan.file.File
 import kotlin.script.experimental.api.ResultValue
 import kotlin.script.experimental.api.ResultWithDiagnostics
 import kotlin.script.experimental.host.FileScriptSource
@@ -54,7 +55,22 @@ class ArchitectPlugin : Plugin<Project> {
             this.packageName.set(extension.packageName)
             this.enableExperimental.set(extension.enableExperimental)
             this.configDirectory.set(
-                project.layout.projectDirectory.dir("src/commonMain/config")
+                listOf(
+                    kotlin.runCatching {
+                        project.layout.projectDirectory.asFile.let {
+                            if (java.io.File(it, "src/commonMain/config").exists()) {
+                                project.layout.projectDirectory.dir("src/commonMain/config")
+                            } else null
+                        }
+                    }.getOrNull(),
+                    kotlin.runCatching {
+                        project.layout.projectDirectory.asFile.let {
+                            if (java.io.File(it, "src/main/config").exists()) {
+                                project.layout.projectDirectory.dir("src/main/config")
+                            } else null
+                        }
+                    }.getOrNull(),
+                ).first { it != null }
             )
             this.generatedOutputDir.set(
                 project.layout.buildDirectory.dir("generated/architect")

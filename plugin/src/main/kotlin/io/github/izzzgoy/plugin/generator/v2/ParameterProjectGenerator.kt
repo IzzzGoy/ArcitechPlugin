@@ -15,6 +15,7 @@ import io.github.izzzgoy.plugin.models.v2.ProjectDataModel
 import io.github.izzzgoy.plugin.utils.castType
 import org.gradle.api.logging.Logger
 import org.gradle.internal.extensions.stdlib.capitalized
+import java.util.Locale
 import javax.inject.Inject
 
 open class ParameterProjectGenerator @Inject constructor(
@@ -27,10 +28,11 @@ open class ParameterProjectGenerator @Inject constructor(
             val projections = paramsModel.edges.map { it.second }.toSet()
             val params = paramsModel.nodes.filter { it.name !in projections }
             params.map { parameter ->
+                logger.info("Parameters Generation: process ${parameter.name}")
                 FileSpec.builder(
                     fileName = generateClassName(parameter) + "Parameter",
                     packageName = localPackageName
-                )
+                ).also { logger.info("Parameters Generation: Point!") }
                     .addType(
                         TypeSpec.classBuilder(
                             name = generateClassName(parameter) + "Parameter",
@@ -75,6 +77,7 @@ open class ParameterProjectGenerator @Inject constructor(
                                     generateClassName(parameter)
                                 }Intents::class"
                             )
+                            .also { logger.info("Parameters Generation: create intents for ${parameter.name}") }
                             .addType(
                                 TypeSpec.interfaceBuilder(
                                     name = generateClassName(parameter) + "Intents"
@@ -84,19 +87,28 @@ open class ParameterProjectGenerator @Inject constructor(
                                         projectDataModel.eventsWorkspaces.flatMap {
                                             it.nodes.filter { it.parameter == parameter.name }
                                         }.map {
+                                            logger.info("Parameters Generation: create intent ${it.name}")
                                             if (it.args.isEmpty()) {
                                                 TypeSpec.objectBuilder(
                                                     name = it
                                                         .name
                                                         .replace(" ", "")
-                                                        .capitalized()
+                                                        .replaceFirstChar {
+                                                            if (it.isLowerCase()) it.titlecase(
+                                                                Locale.getDefault()
+                                                            ) else it.toString()
+                                                        }
                                                 )
                                             } else {
                                                 TypeSpec.classBuilder(
                                                     name = it
                                                         .name
                                                         .replace(" ", "")
-                                                        .capitalized()
+                                                        .replaceFirstChar {
+                                                            if (it.isLowerCase()) it.titlecase(
+                                                                Locale.getDefault()
+                                                            ) else it.toString()
+                                                        }
                                                 ).primaryConstructor(
                                                     FunSpec.constructorBuilder()
                                                         .addParameters(

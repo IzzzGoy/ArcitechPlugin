@@ -13,7 +13,7 @@ plugins {
 }
 
 group = "io.github.izzzgoy.plugin"
-version = "2.0.0-dev01"
+version = "2.0.0-dev02"
 
 kotlin {
     sourceSets {

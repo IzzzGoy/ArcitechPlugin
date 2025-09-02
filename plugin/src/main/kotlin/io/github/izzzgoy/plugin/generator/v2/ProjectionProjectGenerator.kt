@@ -149,10 +149,10 @@ class ProjectionProjectGenerator(
                                                     "${paramName}.flow.%M { t0 ->"
                                                 } else {
                                                     val paramNames = deps.map {
-                                                        generateClassName(deps.first())
+                                                        generateClassName(it)
                                                             .decapitalizeAsciiOnly()
                                                     }
-                                                    "%M(${paramNames.joinToString { "$it.flow" }}) { ${paramNames.indices.map { "t$it" }} ->"
+                                                    "%M(${paramNames.joinToString { "$it.flow" }}) { ${paramNames.indices.joinToString { "t$it" }} ->"
                                                 },
                                                 *if (deps.size == 1) {
                                                     arrayOf(
