@@ -9,7 +9,6 @@ import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
-import io.github.izzzgoy.plugin.models.v2.EventDataModel
 import io.github.izzzgoy.plugin.models.v2.ProjectDataModel
 import org.gradle.api.logging.Logger
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.decapitalizeAsciiOnly
@@ -29,8 +28,8 @@ class ChainsProjectGenerator(
 
         return findConnectedComponents(
             projectDataModel.eventsWorkspaces.map { it.edges }.flatten().toSet()
-        ).map {
-            val trigger = it.first()
+        ).map { nodes: Set<String> ->
+            val trigger = nodes.first()
             FileSpec.builder(
                 localPackage,
                 generateClassName(trigger + "Chain")
@@ -51,10 +50,11 @@ class ChainsProjectGenerator(
                             .addParameter("isDebug", Boolean::class)
                             .addParameter("coroutineContext", CoroutineContext::class)
                             .addParameters(
-                                it.map {
+                                nodes.map {
                                     val node = projectDataModel.eventsWorkspaces.map {
                                         it.nodes
                                     }.flatten().first { m -> m.name == it }
+                                    println("watched node: ${node.name}")
 
                                     ParameterSpec
                                         .builder(
@@ -81,7 +81,7 @@ class ChainsProjectGenerator(
                         projectDataModel.eventsWorkspaces.map {
                             it.nodes
                         }.flatten().filter {
-                            it.parameter != null
+                            it.parameter != null && it.name in nodes
                         }.distinctBy {
                             it.parameter
                         }.joinToString {
@@ -92,7 +92,7 @@ class ChainsProjectGenerator(
                         projectDataModel.eventsWorkspaces.map {
                             it.nodes
                         }.flatten().filter {
-                            it.parameter == null
+                            it.parameter == null && it.name in nodes
                         }.distinctBy { 
                             it.name
                         }.joinToString {

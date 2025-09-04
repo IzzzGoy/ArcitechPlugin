@@ -14,9 +14,11 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import io.github.izzzgoy.plugin.models.v2.ProjectDataModel
 import io.github.izzzgoy.plugin.utils.castType
+import io.github.izzzgoy.plugin.utils.extractValueParameter
 import kotlinx.coroutines.flow.StateFlow
 import org.gradle.api.logging.Logger
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.decapitalizeAsciiOnly
+import org.jetbrains.kotlin.utils.addToStdlib.butIf
 import kotlin.coroutines.CoroutineContext
 
 class ProjectionProjectGenerator(
@@ -43,12 +45,17 @@ class ProjectionProjectGenerator(
                             .addModifiers(KModifier.ABSTRACT)
                             .superclass(
                                 Projection::class.asClassName().parameterizedBy(
-                                    ClassName(
-                                        localPackageName,
-                                        generateClassName(parameter) + "Projection." + generateClassName(
-                                            parameter
-                                        ) + "Value"
-                                    )
+                                    if (parameter.args.size == 1) {
+                                        val arg = parameter.args.first()
+                                        parseClassName(arg.type).asClassName()
+                                    } else {
+                                        ClassName(
+                                            localPackageName,
+                                            generateClassName(parameter) + "Projection." + generateClassName(
+                                                parameter
+                                            ) + "Value"
+                                        )
+                                    }
                                 )
                             )
                             .primaryConstructor(
@@ -60,17 +67,25 @@ class ProjectionProjectGenerator(
                                         ).build(),
                                     )
                                     .addParameter(
-                                        ParameterSpec.builder(
-                                            "initialValue", ClassName(
-                                                localPackageName,
-                                                generateClassName(parameter) + "Projection." + generateClassName(
-                                                    parameter
-                                                ) + "Value"
+                                        if (parameter.args.size == 1) {
+                                            extractValueParameter(
+                                                parameter,
+                                                localPackageName
                                             )
-                                        ).build()
+                                        } else {
+                                            ParameterSpec.builder(
+                                                "initialValue", ClassName(
+                                                    localPackageName,
+                                                    generateClassName(parameter) + "Projection." + generateClassName(
+                                                        parameter
+                                                    ) + "Value"
+                                                )
+                                            ).build()
+                                        }
                                     )
                                     .addParameters(
                                         deps.map {
+
                                             val suffix = if (it in projections) {
                                                 ".projection"
                                             } else {
@@ -93,50 +108,57 @@ class ProjectionProjectGenerator(
                                     .build()
                             )
                             .addSuperclassConstructorParameter("coroutineContext = coroutineContext")
-                            .addType(
-                                TypeSpec.classBuilder(
-                                    generateClassName(parameter) + "Value"
-                                )
-                                    .addModifiers(KModifier.DATA)
-                                    .primaryConstructor(
-                                        FunSpec.constructorBuilder()
-                                            .addParameters(
-                                                parameter.args.map { arg ->
-                                                    ParameterSpec.builder(
+                            .butIf(parameter.args.size > 1) {
+                                it.addType(
+                                    TypeSpec.classBuilder(
+                                        generateClassName(parameter) + "Value"
+                                    )
+                                        .addModifiers(KModifier.DATA)
+                                        .primaryConstructor(
+                                            FunSpec.constructorBuilder()
+                                                .addParameters(
+                                                    parameter.args.map { arg ->
+                                                        ParameterSpec.builder(
+                                                            name = arg.name,
+                                                            type = castType(
+                                                                type = arg.type.toString()
+                                                                    .lowercase()
+                                                            ).copy(nullable = arg.nullable)
+                                                        ).build()
+                                                    }
+                                                ).build()
+                                        ).addProperties(
+                                            parameter.args.map { arg ->
+                                                PropertySpec
+                                                    .builder(
                                                         name = arg.name,
                                                         type = castType(
-                                                            type = arg.type.toString()
-                                                                .lowercase()
+                                                            arg.type.toString().lowercase()
                                                         ).copy(nullable = arg.nullable)
-                                                    ).build()
-                                                }
-                                            ).build()
-                                    ).addProperties(
-                                        parameter.args.map { arg ->
-                                            PropertySpec
-                                                .builder(
-                                                    name = arg.name,
-                                                    type = castType(
-                                                        arg.type.toString().lowercase()
-                                                    ).copy(nullable = arg.nullable)
-                                                )
-                                                .initializer(arg.name)
-                                                .build()
-                                        }
-                                    )
-                                    .build()
-                            )
+                                                    )
+                                                    .initializer(arg.name)
+                                                    .build()
+                                            }
+                                        )
+                                        .build()
+                                )
+                            }
                             .addProperty(
                                 PropertySpec.builder(
                                     "flow",
                                     StateFlow::class.asClassName()
                                         .parameterizedBy(
-                                            ClassName(
-                                                localPackageName,
-                                                generateClassName(parameter) + "Projection." + generateClassName(
-                                                    parameter
-                                                ) + "Value"
-                                            )
+                                            if (parameter.args.size == 1) {
+                                                val arg = parameter.args.first()
+                                                parseClassName(arg.type).asClassName()
+                                            } else {
+                                                ClassName(
+                                                    localPackageName,
+                                                    generateClassName(parameter) + "Projection." + generateClassName(
+                                                        parameter
+                                                    ) + "Value"
+                                                )
+                                            }
                                         )
                                 )
                                     .addModifiers(KModifier.OVERRIDE)
@@ -208,33 +230,50 @@ class ProjectionProjectGenerator(
                                 FunSpec.builder("transform")
                                     .addModifiers(KModifier.ABSTRACT)
                                     .addParameters(
-                                        deps.map {
+                                        deps.mapIndexed { index, it ->
                                             val suffix = if (it in projections) {
                                                 ".projection"
                                             } else {
                                                 ".params"
                                             }
+                                            val model =
+                                                projectDataModel.parametersWorkspaces.flatMap {
+                                                    it.nodes
+                                                }.first { dataModel -> dataModel.name == it }
 
-                                            ParameterSpec.builder(
-                                                name = generateClassName(it).decapitalizeAsciiOnly(),
-                                                ClassName(
+                                            if (model.args.size == 1) {
+                                                extractValueParameter(
+                                                    model,
                                                     packageName + suffix,
-                                                    if (it in projections) {
-                                                        generateClassName(it) + "Projection."
-                                                    } else {
-                                                        generateClassName(it) + "Parameter."
-                                                    } + generateClassName(it) + "Value"
+                                                    generateClassName(it).decapitalizeAsciiOnly()
                                                 )
-                                            ).build()
+                                            } else {
+                                                ParameterSpec.builder(
+                                                    name = generateClassName(it).decapitalizeAsciiOnly(),
+                                                    ClassName(
+                                                        packageName + suffix,
+                                                        if (it in projections) {
+                                                            generateClassName(it) + "Projection."
+                                                        } else {
+                                                            generateClassName(it) + "Parameter."
+                                                        } + generateClassName(it) + "Value"
+                                                    )
+                                                ).build()
+                                            }
                                         }
                                     )
                                     .returns(
-                                        ClassName(
-                                            localPackageName,
-                                            generateClassName(parameter) + "Projection." + generateClassName(
-                                                parameter
-                                            ) + "Value",
-                                        )
+                                        if (parameter.args.size == 1) {
+                                            val arg = parameter.args.first()
+                                            parseClassName(arg.type).asClassName()
+                                        } else {
+                                            ClassName(
+                                                localPackageName,
+                                                generateClassName(parameter) + "Projection." + generateClassName(
+                                                    parameter
+                                                ) + "Value"
+                                            )
+                                        }
                                     )
                                     .build()
                             )

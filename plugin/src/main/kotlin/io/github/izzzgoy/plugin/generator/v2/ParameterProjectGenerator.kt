@@ -13,8 +13,9 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import io.github.izzzgoy.plugin.models.v2.ProjectDataModel
 import io.github.izzzgoy.plugin.utils.castType
+import io.github.izzzgoy.plugin.utils.extractValueParameter
 import org.gradle.api.logging.Logger
-import org.gradle.internal.extensions.stdlib.capitalized
+import org.jetbrains.kotlin.utils.addToStdlib.butIf
 import java.util.Locale
 import javax.inject.Inject
 
@@ -41,13 +42,7 @@ open class ParameterProjectGenerator @Inject constructor(
                             .primaryConstructor(
                                 FunSpec.constructorBuilder()
                                     .addParameter(
-                                        ParameterSpec.builder(
-                                            name = "initialValue",
-                                            ClassName(
-                                                "$localPackageName." + generateClassName(parameter) + "Parameter",
-                                                generateClassName(parameter) + "Value"
-                                            )
-                                        ).build()
+                                        extractValueParameter(parameter, localPackageName)
                                     )
                                     .build()
                             )
@@ -63,10 +58,15 @@ open class ParameterProjectGenerator @Inject constructor(
                                                 generateClassName(parameter)
                                             }Intents"
                                         ),
-                                        ClassName(
-                                            "$localPackageName." + generateClassName(parameter) + "Parameter",
-                                            generateClassName(parameter) + "Value"
-                                        )
+                                        if (parameter.args.size == 1) {
+                                            val arg = parameter.args.first()
+                                            parseClassName(arg.type).asClassName()
+                                        } else {
+                                            ClassName(
+                                                "$localPackageName." + generateClassName(parameter) + "Parameter",
+                                                generateClassName(parameter) + "Value"
+                                            )
+                                        }
                                     )
                             )
                             .addSuperclassConstructorParameter("initialValue = initialValue")
@@ -149,39 +149,41 @@ open class ParameterProjectGenerator @Inject constructor(
                                     )
                                     .build()
                             )
-                            .addType(
-                                TypeSpec.classBuilder(
-                                    generateClassName(parameter) + "Value"
-                                )
-                                    .addModifiers(KModifier.DATA)
-                                    .primaryConstructor(
-                                        FunSpec.constructorBuilder()
-                                            .addParameters(
-                                                parameter.args.map { arg ->
-                                                    ParameterSpec.builder(
+                            .butIf(parameter.args.size > 1) {
+                                it.addType(
+                                    TypeSpec.classBuilder(
+                                        generateClassName(parameter) + "Value"
+                                    )
+                                        .addModifiers(KModifier.DATA)
+                                        .primaryConstructor(
+                                            FunSpec.constructorBuilder()
+                                                .addParameters(
+                                                    parameter.args.map { arg ->
+                                                        ParameterSpec.builder(
+                                                            name = arg.name,
+                                                            type = castType(
+                                                                type = arg.type.toString()
+                                                                    .lowercase()
+                                                            ).copy(nullable = arg.nullable)
+                                                        ).build()
+                                                    }
+                                                ).build()
+                                        ).addProperties(
+                                            parameter.args.map { arg ->
+                                                PropertySpec
+                                                    .builder(
                                                         name = arg.name,
                                                         type = castType(
-                                                            type = arg.type.toString()
-                                                                .lowercase()
+                                                            arg.type.toString().lowercase()
                                                         ).copy(nullable = arg.nullable)
-                                                    ).build()
-                                                }
-                                            ).build()
-                                    ).addProperties(
-                                        parameter.args.map { arg ->
-                                            PropertySpec
-                                                .builder(
-                                                    name = arg.name,
-                                                    type = castType(
-                                                        arg.type.toString().lowercase()
-                                                    ).copy(nullable = arg.nullable)
-                                                )
-                                                .initializer(arg.name)
-                                                .build()
-                                        }
-                                    )
-                                    .build()
-                            )
+                                                    )
+                                                    .initializer(arg.name)
+                                                    .build()
+                                            }
+                                        )
+                                        .build()
+                                )
+                            }
                             .build()
                     )
                     .build()
